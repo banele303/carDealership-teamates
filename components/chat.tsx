@@ -51,9 +51,6 @@ import { useAgentRunner } from "@/components/agent-runner-provider"
 import { parseQuoteFromText } from "@/lib/quote-pdf"
 import { ChatQuoteCard } from "@/components/chat-quote-card"
 import {
-  ChatFollowUpCard,
-} from "@/components/chat-dealership-cards"
-import {
   ChatCarIntakeModal,
   extractCarDraftFromConversation,
   isCarAddIntakeMessage,
@@ -70,7 +67,6 @@ import {
 } from "@/lib/document-context"
 import {
   formatZar,
-  parseFollowUpIntentFromText,
   SA_SHOWROOM_VEHICLES,
   type ShowroomVehicle,
 } from "@/lib/sa-dealership"
@@ -705,11 +701,6 @@ export function Chat({
             const showCarIntakeButton =
               message.role === "assistant" &&
               isCarAddIntakeMessage(message.text, previousUserMessage)
-            const followUpAction =
-              message.role === "assistant" && !showCarIntakeButton
-                ? parseFollowUpIntentFromText(message.text, showroomInventory)
-                : null
-
             return (
               <Message
                 key={message.id}
@@ -771,7 +762,6 @@ export function Chat({
                       </Button>
                     </div>
                   )}
-                  {followUpAction && <ChatFollowUpCard action={followUpAction} />}
                   {quoteData && <ChatQuoteCard quote={quoteData} />}
                 </MessageContent>
                 <button

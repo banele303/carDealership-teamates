@@ -1477,60 +1477,6 @@ export function parseFinanceIntentFromText(
   }
 }
 
-export interface ParsedFollowUpAction {
-  recipientName: string
-  phone: string
-  vehicleTitle: string
-  cadenceStep: "speed_to_lead_15m" | "test_drive_24h" | "finance_fica_48h" | "price_drop_72h"
-  channel: "whatsapp" | "email"
-  messagePreview: string
-}
-
-export function parseFollowUpIntentFromText(
-  text: string,
-  inventory: ShowroomVehicle[] = SA_SHOWROOM_VEHICLES
-): ParsedFollowUpAction | null {
-  if (!text || text.length < 50) return null
-  const hasFollowUpSignals =
-    /(?:follow[- ]?up|cadence|24h|48h|72h|test[- ]?drive\s*reminder|cold\s*lead|fica\s*reminder|re-?engag)/i.test(
-      text
-    ) && /(?:whatsapp|email|buyer|lead|test\s*drive|showroom|message)/i.test(text)
-  if (!hasFollowUpSignals) return null
-
-  const lower = text.toLowerCase()
-  const matched =
-    inventory.find(
-      (v) =>
-        lower.includes(v.stockNumber.toLowerCase()) ||
-        (lower.includes(v.make.toLowerCase()) && lower.includes(v.model.toLowerCase()))
-    ) ?? inventory[0]
-
-  const quoteBlockMatch = text.match(/^>\s*(.+)$/m)
-  const phoneMatch = text.match(/(\+27[\d\s-]{8,14})/)
-  const nameMatch = text.match(
-    /(?:hi|hello|dear|for|to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/
-  )
-
-  const cadenceStep: ParsedFollowUpAction["cadenceStep"] = /72h|price[- ]?drop/i.test(text)
-    ? "price_drop_72h"
-    : /48h|fica|finance/i.test(text)
-      ? "finance_fica_48h"
-      : /15[- ]?min|speed/i.test(text)
-        ? "speed_to_lead_15m"
-        : "test_drive_24h"
-
-  return {
-    recipientName: nameMatch?.[1]?.trim() || "Showroom Lead",
-    phone: phoneMatch?.[1]?.trim() || "+27 82 455 0192",
-    vehicleTitle: `${matched.year} ${matched.make} ${matched.model}`,
-    cadenceStep,
-    channel: /email|gmail/i.test(text) && !/whatsapp/i.test(text) ? "email" : "whatsapp",
-    messagePreview:
-      quoteBlockMatch?.[1]?.trim() ||
-      `Hi! Checking in from AutoPulse Motors SA regarding the ${matched.year} ${matched.make} ${matched.model} (R${matched.retailPriceZar.toLocaleString("en-ZA")}). Would you like to lock in a test drive or instant WesBank/Absa/MFC pre-approval today?`,
-  }
-}
-
 export function formatZar(amount: number): string {
   return `R ${Math.round(amount).toLocaleString("en-ZA")}`
 }

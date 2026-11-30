@@ -7,17 +7,14 @@ import {
   Bot,
   Building2,
   CheckCircle2,
-  Clock,
   Copy,
   ExternalLink,
   FileDown,
   Globe,
   Landmark,
-  MessageSquare,
   MonitorPlay,
   QrCode,
   Rocket,
-  Send,
   ShieldCheck,
   Sparkles,
   TrendingDown,
@@ -35,7 +32,6 @@ import {
   SA_BANKS,
   SA_PORTALS,
   type ParsedFinanceAction,
-  type ParsedFollowUpAction,
   type ParsedPublishAction,
   type PortalSlug,
   type SaBankName,
@@ -767,107 +763,3 @@ export function ChatFinanceCard({ action }: { action: ParsedFinanceAction }) {
   )
 }
 
-// ============================================================================
-// 3. Grok-Style Buyer Follow-Up Cadence Card
-// ============================================================================
-
-export function ChatFollowUpCard({ action }: { action: ParsedFollowUpAction }) {
-  const scheduleMut = useMutation(api.vehicles.scheduleFollowUp)
-  const [sending, setSending] = React.useState(false)
-  const [dispatched, setDispatched] = React.useState(false)
-
-  const stepLabels: Record<ParsedFollowUpAction["cadenceStep"], string> = {
-    speed_to_lead_15m: "15-Min Speed-to-Lead",
-    test_drive_24h: "24h Test-Drive Hold",
-    finance_fica_48h: "48h Finance & FICA Chase",
-    price_drop_72h: "72h Price-Lock Revival",
-  }
-
-  const handleDispatch = async (openWhatsApp: boolean) => {
-    setSending(true)
-    try {
-      await scheduleMut({
-        contactName: action.recipientName,
-        phone: action.phone,
-        vehicleTitle: action.vehicleTitle,
-        cadenceStep: action.cadenceStep,
-        channel: action.channel,
-        messageBody: action.messagePreview,
-        sendImmediately: true,
-        assignedAgent: "Follow-Up Agent",
-      }).catch(() => null)
-
-      setDispatched(true)
-
-      if (openWhatsApp) {
-        const cleanPhone = action.phone.replace(/\D/g, "")
-        window.open(
-          `https://wa.me/${cleanPhone}?text=${encodeURIComponent(action.messagePreview)}`,
-          "_blank",
-          "noopener,noreferrer"
-        )
-      }
-
-      toast.add({
-        type: "success",
-        title: "Follow-Up Dispatched & Logged",
-        description: `${stepLabels[action.cadenceStep]} sent for ${action.recipientName}.`,
-      })
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <div className="my-3 w-full max-w-xl rounded-xl border border-amber-500/30 bg-zinc-950/95 p-4 text-zinc-100 shadow-lg">
-      <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-2.5">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-400">
-            <Clock className="size-4" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-zinc-100">
-              Follow-Up Cadence &bull; {stepLabels[action.cadenceStep]}
-            </div>
-            <div className="text-[11px] text-zinc-400">
-              {action.recipientName} ({action.phone}) &bull; {action.vehicleTitle}
-            </div>
-          </div>
-        </div>
-        {dispatched && (
-          <Badge className="border-emerald-500/40 bg-emerald-500/15 text-[10px] text-emerald-300">
-            Sent
-          </Badge>
-        )}
-      </div>
-
-      <p className="mt-2.5 rounded-lg border border-zinc-800/80 bg-zinc-900/60 p-2.5 text-xs leading-relaxed text-zinc-300">
-        {action.messagePreview}
-      </p>
-
-      <div className="mt-3 flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          disabled={sending}
-          onClick={() => void handleDispatch(true)}
-          className="h-8 gap-1.5 bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
-        >
-          <MessageSquare className="size-3.5" />
-          Send on WhatsApp
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={sending}
-          onClick={() => void handleDispatch(false)}
-          className="h-8 gap-1.5 border-amber-500/30 bg-amber-500/10 text-xs text-amber-300 hover:bg-amber-500/20 cursor-pointer"
-        >
-          <Send className="size-3.5" />
-          Queue Auto-Cadence
-        </Button>
-      </div>
-    </div>
-  )
-}
