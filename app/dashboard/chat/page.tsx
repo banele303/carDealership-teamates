@@ -2,9 +2,9 @@
 
 import * as React from "react"
 import { useSearchParams } from "next/navigation"
-import Script from "next/script"
 import { useQuery } from "convex/react"
 import { RotateCcw, Send, Sparkles } from "lucide-react"
+import { PuterSignInButton } from "@/components/puter-sign-in-button"
 import { motion } from "motion/react"
 
 import { useConvexReady } from "@/components/autopulse/convex-provider"
@@ -33,7 +33,7 @@ import {
   formatAttachmentsForAgentPrompt,
   type ParsedAttachmentContext,
 } from "@/lib/document-context"
-import { PUTER_SCRIPT_SRC, streamPuterReply, type PuterChatMessage } from "@/lib/puter"
+import { streamPuterReply, type PuterChatMessage } from "@/lib/puter"
 import { cn } from "@/lib/utils"
 
 const AI_MODELS = [
@@ -119,6 +119,11 @@ function buildUnifiedSystemPrompt(storeData?: {
     "",
     "=== 5. VEHICLE MARKETING AD CAMPAIGNS ===",
     campaignsSummary,
+    "",
+    "=== RESPONSE RULES (MANDATORY) ===",
+    "- Answer the user's actual request using the live data above. Never send a generic acknowledgement such as 'I have received your request' or a status-only claim that systems are 'live and operational'.",
+    "- When asked about WhatsApp, unread messages or leads, report the specific inbound messages shown above (sender, channel and message), and say plainly that they are the stored inbox snapshot if no live fetch was made. Never claim to have checked a live inbox you cannot access.",
+    "- If the data or access needed for a request is missing, say exactly what is missing and ask for it. Do not invent results or paste canned dealership descriptions.",
   ].join("\n")
 }
 
@@ -256,41 +261,29 @@ function ChatWorkspaceUI({
     abortControllerRef.current = abortCtrl
 
     try {
-      let accumulated = ""
       await streamPuterReply(
         historyMessages,
         (chunk) => {
-          accumulated = chunk
           setTurns((prev) =>
             prev.map((t) =>
-              t.id === assistantId ? { ...t, text: accumulated } : t
+              t.id === assistantId ? { ...t, text: chunk } : t
             )
           )
         },
-        selectedModel
+        selectedModel,
+        abortCtrl.signal
       )
-
-      if (!accumulated.trim()) {
-        setTurns((prev) =>
-          prev.map((t) =>
-            t.id === assistantId
-              ? { ...t, text: "I have reviewed your stock and messages. Let me know what specific part or customer you would like to handle next." }
-              : t
-          )
-        )
-      }
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setTurns((prev) => prev.filter((t) => t.id !== assistantId))
+        return
+      }
       const message =
         error instanceof Error ? error.message : "Chat request failed"
-      setTurns((prev) =>
-        prev.map((t) =>
-          t.id === assistantId
-            ? { ...t, text: `Connection note: ${message}. Retrying via backup engine.` }
-            : t
-        )
-      )
+      // Never write a fake or status-only assistant reply into the transcript.
+      setTurns((prev) => prev.filter((t) => t.id !== assistantId))
       toast.add({
-        title: "Chat Note",
+        title: "AI reply failed",
         description: message,
       })
     } finally {
@@ -314,8 +307,6 @@ function ChatWorkspaceUI({
 
   return (
     <>
-      <Script src={PUTER_SCRIPT_SRC} strategy="afterInteractive" />
-
       <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2.5 overflow-hidden">
         {/* Compact Single-Row Header matching Teammates style */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
@@ -333,6 +324,7 @@ function ChatWorkspaceUI({
           </div>
 
           <div className="flex items-center gap-2">
+            <PuterSignInButton />
             <select
               aria-label="Select AI model"
               value={selectedModel}

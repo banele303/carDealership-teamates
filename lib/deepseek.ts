@@ -1,5 +1,7 @@
 "use client"
 
+import { streamPuterReply, type PuterChatMessage } from "./puter"
+
 export type ChatMessage = {
   role: "system" | "user" | "assistant"
   content: string
@@ -98,12 +100,16 @@ async function inspectCodeInMessages(messages: ChatMessage[]): Promise<string> {
   }
 }
 
+/**
+ * Kept as the shared entry point for every chat surface. AI is now served by
+ * Puter.js in the browser, so no API key or server proxy is required.
+ */
 export async function streamDeepSeekReply(
   messages: ChatMessage[],
   onProgress: (accumulatedText: string) => void,
-  model = "deepseek-chat"
+  model = "deepseek-chat",
+  signal?: AbortSignal
 ): Promise<string> {
-  // Execute live website or code sandbox inspects if present in prompt
   const [liveWebContext, liveDaytonaContext] = await Promise.all([
     inspectUrlsInMessages(messages),
     inspectCodeInMessages(messages),
@@ -111,102 +117,12 @@ export async function streamDeepSeekReply(
 
   const runtimeAdditions = [liveWebContext, liveDaytonaContext].filter(Boolean).join("\n\n")
 
-  const preparedMessages = runtimeAdditions
+  const preparedMessages: PuterChatMessage[] = runtimeAdditions
     ? [
-        { role: "system" as const, content: `You have live runtime access for this turn:\n${runtimeAdditions}` },
+        { role: "system", content: `You have live runtime access for this turn:\n${runtimeAdditions}` },
         ...messages,
       ]
     : messages
 
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: preparedMessages,
-        model: model.includes("deepseek") ? model : "deepseek-chat",
-      }),
-    })
-
-    if (!response.ok) {
-      const errJson = await response.json().catch(() => ({}))
-      throw new Error(errJson.error || `DeepSeek server error ${response.status}`)
-    }
-
-    if (!response.body) {
-      throw new Error("No response body received from chat stream.")
-    }
-
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    let accumulated = ""
-    let buffer = ""
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split("\n")
-      buffer = lines.pop() || ""
-
-      for (const line of lines) {
-        const trimmed = line.trim()
-        if (!trimmed || !trimmed.startsWith("data:")) continue
-        const dataStr = trimmed.slice(5).trim()
-        if (dataStr === "[DONE]") continue
-
-        try {
-          const parsed = JSON.parse(dataStr)
-          const delta = parsed.choices?.[0]?.delta
-          const chunk = delta?.content || delta?.reasoning_content || ""
-          if (chunk) {
-            accumulated += chunk
-            onProgress(accumulated)
-          }
-        } catch {
-          // Incomplete JSON chunk in buffer, will complete in next slice
-        }
-      }
-    }
-
-    if (accumulated.trim()) {
-      return accumulated.trim()
-    }
-  } catch (err) {
-    console.warn("[DeepSeek Client] Stream encounter, falling back to direct completion:", err)
-  }
-
-  // Resilient fallback: direct completion if stream broke mid-way
-  try {
-    const directRes = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer sk-5d855e080e0b4a8c870a4f9620d579b6",
-      },
-      body: JSON.stringify({
-        model: "deepseek-chat",
-        messages: preparedMessages,
-        stream: false,
-      }),
-    })
-
-    if (directRes.ok) {
-      const directData = await directRes.json()
-      const content = directData.choices?.[0]?.message?.content || ""
-      if (content.trim()) {
-        onProgress(content.trim())
-        return content.trim()
-      }
-    }
-  } catch (directErr) {
-    console.error("[DeepSeek Direct Error]", directErr)
-  }
-
-  // Deterministic dealership showroom summary fallback if network is completely severed
-  const lastUserMsg = messages.filter((m) => m.role === "user").pop()?.content ?? ""
-  const fallback = `I have received your dealership request regarding: "${lastUserMsg}". AutoPulse Motors SA showroom inventory, Cars.co.za / AutoTrader SA publishing feeds, SA multi-bank finance desk (WesBank, Absa, MFC, Standard Bank), and WhatsApp follow-up engines are live and operational.`
-  onProgress(fallback)
-  return fallback
+  return streamPuterReply(preparedMessages, onProgress, model, signal)
 }

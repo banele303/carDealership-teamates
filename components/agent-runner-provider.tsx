@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/toast"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { streamDeepSeekReply } from "@/lib/deepseek"
+import { PuterAuthError } from "@/lib/puter"
 import {
   Dialog,
   DialogContent,
@@ -175,7 +176,9 @@ export function AgentRunnerProvider({ children }: { children: React.ReactNode })
                 },
               }
             })
-          }
+          },
+          undefined,
+          ctrl.signal
         )
 
         if (!ctrl.signal.aborted && accumulated.trim()) {
@@ -194,9 +197,10 @@ export function AgentRunnerProvider({ children }: { children: React.ReactNode })
           // Aborted intentionally
         } else {
           console.error(`[AgentRunner] Turn failed for ${bot.name} (${chatId}):`, err)
+          const authError = err instanceof PuterAuthError
           toast.add({
             type: "error",
-            title: `${bot.name} error`,
+            title: authError ? "Sign in required" : `${bot.name} error`,
             description: err instanceof Error ? err.message : "Agent stream failed",
           })
           setRuns((prev) => ({

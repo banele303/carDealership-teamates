@@ -4,7 +4,6 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
-const DEFAULT_API_KEY = "sk-5d855e080e0b4a8c870a4f9620d579b6"
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,7 +16,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const apiKey = process.env.DEEPSEEK_API_KEY || DEFAULT_API_KEY
+    const apiKey = process.env.DEEPSEEK_API_KEY
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "DEEPSEEK_API_KEY is not configured on the server." },
+        { status: 503 }
+      )
+    }
 
     const response = await fetch(DEEPSEEK_API_URL, {
       method: "POST",

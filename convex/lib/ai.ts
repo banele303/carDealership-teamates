@@ -2,8 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { embed, embedMany } from "ai"
 
 // DeepSeek is fully compatible with the OpenAI API format at https://api.deepseek.com
-const deepseekApiKey =
-  process.env.DEEPSEEK_API_KEY || "sk-5d855e080e0b4a8c870a4f9620d579b6"
+const deepseekApiKey = process.env.DEEPSEEK_API_KEY ?? ""
 
 export const deepseek = createOpenAI({
   baseURL: "https://api.deepseek.com",
@@ -11,7 +10,7 @@ export const deepseek = createOpenAI({
 })
 
 export const openai = createOpenAI({
-  apiKey: process.env.OPENAI_API_KEY || deepseekApiKey,
+  apiKey: process.env.OPENAI_API_KEY ?? deepseekApiKey,
 })
 
 // Primary chat model: DeepSeek V3 (deepseek-chat)

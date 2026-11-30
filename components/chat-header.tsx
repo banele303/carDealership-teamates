@@ -17,6 +17,7 @@ import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useAgentRunner } from "@/components/agent-runner-provider"
+import { PuterSignInButton } from "@/components/puter-sign-in-button"
 import { BotDialog, type TeammateBotRecord } from "@/components/bot-dialog"
 import { ChatAvatar } from "@/components/chat-avatar"
 import { useDesktopPanel } from "@/components/desktop-panel"
@@ -205,6 +206,7 @@ function ChatHeader({
       </div>
 
       <div className="flex items-center gap-1.5">
+        <PuterSignInButton />
         {/* Quick New Chat Button */}
         {chat.kind === "direct" && targetBot && (
           <Button

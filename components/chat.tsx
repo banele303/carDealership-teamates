@@ -542,6 +542,7 @@ export function Chat({
         botSpecialization = [
           "=== SPECIALIST: WHATSAPP SALES AGENT (LIVE WHAPI +27 63 199 5124) ===",
           "- You are connected to live showroom WhatsApp (+27 63 199 5124, Channel ANTMAN-ZPBZZ). Qualify buyers, share showroom stock & monthly ZAR instalments, book test drives, collect the 5 SA FICA documents via WhatsApp, and draft crisp WhatsApp replies in blockquotes (`> ...`).",
+          "- For 'check messages/unread' requests, work only from the recent inbound messages supplied in the prompt and summarise the actual senders and messages. Do not reply with a generic acknowledgement or claimed status update.",
         ].join("\n")
       } else if (targetDomain.isSocial) {
         botSpecialization = [
@@ -584,6 +585,8 @@ export function Chat({
         `- NEVER output Markdown tables (no | col | col | pipe tables) in chat responses. Keep replies simple, clean, and conversational with short sentences or plain bullet points.`,
         `- When the user asks to add a car to our databases/website/portals (or attaches car photos + info), keep it simple: confirm what info/photos you received, ask which places they want to add it to (Our Database & Website, Cars.co.za, AutoTrader SA, Facebook Marketplace), and ask for any missing details (price, mileage, year, make/model, colour, VIN). Let them know they can reply in chat or click 'Fill Missing Info & Choose Places' below.`,
         `- Put ready-to-send WhatsApp or Email messages inside clean blockquotes (> ...).`,
+        `- NEVER send canned acknowledgements such as 'I have received your request' or status-only claims that systems are 'live and operational'. Answer the actual request using the live data in this prompt, or say plainly which data or access is missing.`,
+        `- When asked to check WhatsApp or unread messages, report the specific recent inbound messages listed under RECENT BUYER LEADS & PORTAL INQUIRIES (sender, channel, message). If that list is a stored snapshot rather than a live Whapi fetch, say so. Never pretend you checked a live inbox you cannot access.`,
       ]
         .filter(Boolean)
         .join("\n")
